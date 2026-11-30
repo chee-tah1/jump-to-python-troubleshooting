@@ -19,4 +19,4 @@
 
 | 장 | 문서 | 주요 내용 |
 |----|------|-----------|
-| 02 | [자료형 & 조건문 트러블슈팅](python/jump-to-python-ch02-troubleshooting.md) | `==` vs `=`, `else:` 들여쓰기, 문자열 슬라이싱, `.sort()`의 `None` 반환, 1개짜리 튜플 `(4,)` |
+| 02 | [자료형 & 조건문 트러블슈팅](python/jump-to-python-ch02-troubleshooting.md) | `==` vs `=`, `else:` 들여쓰기, 문자열 슬라이싱, `.sort()`의 `None` 반환, 1개짜리 튜플 `(4,)`, 딕셔너리 키 규칙과 `pop()`, `set()` 중복 제거, 리스트 공유와 `copy()` |
