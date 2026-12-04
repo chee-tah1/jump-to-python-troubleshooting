@@ -20,4 +20,4 @@
 | 장 | 문서 | 주요 내용 |
 |----|------|-----------|
 | 02 | [자료형 & 조건문 트러블슈팅](python/jump-to-python-ch02-troubleshooting.md) | `==` vs `=`, `else:` 들여쓰기, 문자열 슬라이싱, `.sort()`의 `None` 반환, 1개짜리 튜플 `(4,)`, 딕셔너리 키 규칙과 `pop()`, `set()` 중복 제거, 리스트 공유와 `copy()` |
-| 03 | [제어문 트러블슈팅](python/jump-to-python-ch03-troubleshooting.md) | 나머지 `%`로 배수 판별, `range()`로 반복 범위 만들기, `len()`으로 리스트 길이 구하기 |
+| 03 | [제어문 트러블슈팅](python/jump-to-python-ch03-troubleshooting.md) | 나머지 `%`로 배수 판별, `range()`로 반복 범위 만들기, `len()`으로 리스트 길이 구하기, 리스트 컴프리헨션 |
