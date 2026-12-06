@@ -12,6 +12,7 @@
 | 4 | Q4 | [`"".join([...])` 하나하나 쪼개 보기](#사례-4-joinyou-need-python-쪼개서-이해하기-q4) | `AttributeError` |
 | 5 | Q5 | [파일은 쓰고 나서 `close()`로 닫는다](#사례-5-파일은-쓰고-나서-close로-닫기-q5) | 에러 없음 (빈 내용 출력) |
 | 6 | Q6 | [줄 바꿈은 `/n`이 아니라 `\n`](#사례-6-줄-바꿈은-n이-아니라-n-q6) | 에러 없음 (`/n`이 글자로 저장됨) |
+| 7 | Q7 | [파일 내용을 읽어 `replace()`로 바꾸기](#사례-7-파일-내용을-읽어-replace로-바꾸기-q7) | `AttributeError` + `NameError` |
 
 ---
 
@@ -522,6 +523,133 @@ you need python
 
 ---
 
+## 사례 7: 파일 내용을 읽어 `replace()`로 바꾸기 (Q7)
+
+> **문제:** 아래 내용을 지닌 `test.txt` 파일에서 `java`라는 문자열을 `python`으로 바꾸어 저장하기
+>
+> ```
+> Life is too short
+> you need java
+> ```
+
+### ① 에러 발생 코드 및 메시지
+
+**[실수 1] 파일 내용을 `print(f.read())`로 변수에 저장**
+
+```python
+f = open('test.txt', 'r')
+body = print(f.read())
+f.close()
+
+body = body.replace('java', 'python')
+```
+
+```
+Life is too short
+you need java
+
+AttributeError: 'NoneType' object has no attribute 'replace'
+```
+
+**[실수 2] `replace()`를 혼자 씀**
+
+```python
+body = replace('java', 'python')
+```
+
+```
+NameError: name 'replace' is not defined
+```
+
+### ② 원인 분석
+
+#### 1. 왜 `print(f.read())`를 변수에 넣으면 안 될까?
+
+- **`print()`는 화면에 "보여 주기만" 하고, 값을 돌려주지 않습니다.**
+  - `print()`가 끝나고 돌려주는 값은 `None`(아무것도 없음)입니다.
+  - 그래서 `body = print(f.read())`를 하면 파일 내용은 **화면에 한 번 찍히고 사라지고**, `body`에는 `None`이 저장됩니다.
+
+  ```
+  body = print( f.read() )
+                 ① 파일 내용을 읽어 문자열로 돌려줌 → "Life is too short\nyou need java\n"
+          ② print()가 화면에 출력 → 돌려주는 값은 None
+   ③ body = None
+  ```
+
+- `None`에는 `replace` 기능이 없으니 `AttributeError`가 납니다. (2장 사례 3의 `b = a.sort()`와 같은 원리)
+- 👉 **변수에 담을 때는 값을 돌려주는 `f.read()`만 씁니다.** `print()`는 내용을 확인하고 싶을 때 따로 씁니다.
+
+  | 코드 | 화면 출력 | `body`에 저장되는 값 |
+  |------|-----------|----------------------|
+  | `body = print(f.read())` | 파일 내용 | `None` ❌ |
+  | `body = f.read()` | 없음 | 파일 내용 문자열 ✅ |
+
+#### 2. 왜 `replace()`만 쓰면 안 되고 `body.replace()`로 써야 할까?
+
+- **`replace()`는 혼자 쓰는 함수가 아니라 문자열이 가진 기능(메서드)입니다.**
+  - `print()`, `len()`, `input()`은 혼자 쓰는 **내장 함수**지만, `replace()`는 `upper()`, `join()`처럼 **문자열에 붙어서만** 쓸 수 있습니다.
+  - 그냥 `replace(...)`라고 쓰면 파이썬은 "어떤 문자열을 바꾸라는 거지?"를 알 수 없고, `replace`라는 내장 함수도 없으니 "`replace`라는 이름이 정의되지 않았어요"라는 `NameError`가 납니다.
+- **`body.replace('java', 'python')`** = "`body`에 담긴 문자열에서 `'java'`를 찾아 `'python'`으로 바꾼 결과를 돌려줘"
+
+#### 3. 점(`.`) 앞에 오는 것을 "변수"라고 불러도 될까?
+
+- **틀린 말은 아니지만, 정확한 용어는 "객체(object)"입니다.**
+
+  ```
+  body  .  replace('java', 'python')
+   ▲          ▲         ▲
+  객체      메서드     인수
+  (문자열)  (문자열의 기능)  (메서드에 넘기는 값)
+  ```
+
+  | 용어 | 뜻 | 이 코드에서 |
+  |------|----|-------------|
+  | **객체** | 점 앞에 오는 "기능의 주인" (값 자체) | `body`에 담긴 **문자열** |
+  | **메서드** | 특정 객체가 가진 기능(함수) | `replace` |
+  | **인수** | 메서드에 넘겨주는 값 | `'java'`, `'python'` |
+
+- 변수 `body`는 문자열 객체에 붙인 **이름표**일 뿐이고(2장 사례 8 참고), 실제로 `replace` 기능을 가진 주인은 **그 안의 문자열**입니다.
+  - 그래서 변수 없이 문자열을 바로 써도 됩니다: `"Life is too short".replace("short", "long")` → `Life is too long`
+- 👉 정리하면 **"문자열 객체의 `replace` 메서드를 호출한다"**고 말합니다. 편하게 "문자열 변수에 `.replace()`를 붙인다"고 이해해도 괜찮습니다.
+
+#### 4. `replace()`는 원본을 바꾸지 않고 "새 문자열"을 돌려줍니다
+
+- 문자열은 한번 만들어지면 바뀌지 않는 자료형입니다. 그래서 `replace()`는 원본은 그대로 두고 **바뀐 새 문자열을 돌려줍니다.**
+- `body.replace('java', 'python')`만 쓰고 다시 저장하지 않으면 `body`는 그대로라서 파일에 `java`가 남습니다.
+- 👉 반드시 **`body = body.replace(...)`**처럼 결과를 다시 변수에 담아야 합니다. (리스트의 `.sort()`가 원본을 바꾸고 `None`을 돌려주는 것과 반대!)
+
+#### 5. `'java'`와 `"java"`는 다를까? → 완전히 같습니다!
+
+- 4장 사례 6에서 본 것처럼 파이썬에서는 작은따옴표와 큰따옴표가 **똑같은 문자열**을 만듭니다. (`'java' == "java"` → `True`)
+- 책에서 `'java'`로 쓴 것은 스타일일 뿐이라 `body.replace("java", "python")`으로 써도 결과가 같습니다. 한 코드 안에서 한 가지로 통일하면 됩니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+f = open('test.txt', 'r')
+body = f.read()                          # print() 없이 읽은 내용을 변수에 저장
+f.close()
+
+body = body.replace('java', 'python')    # 바뀐 새 문자열을 다시 body에 저장
+
+f = open('test.txt', 'w')                # 'w'로 다시 열어 새 내용으로 덮어쓰기
+f.write(body)
+f.close()
+```
+
+실행 후 `test.txt`의 내용:
+
+```
+Life is too short
+you need python
+```
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **변수에는 `f.read()`만 담기(`print()`는 `None`을 돌려줌)! `replace`는 문자열 객체의 메서드라 `body = body.replace('a', 'b')`처럼 앞에 붙이고 결과를 다시 저장한다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -532,3 +660,4 @@ you need python
 | 4 | `["you", "need", "python"].join("")` | `"".join(["you", "need", "python"])` |
 | 5 | `write()` 후 닫지 않고 바로 `read()` | `f1.close()` 후 읽기, 또는 `with open(...) as f:` |
 | 6 | `f.write("/n")` | `f.write('\n')` (`"\n"`도 동일), 이어 쓰기는 `'a'` 모드 |
+| 7 | `body = print(f.read())` / `replace('java', 'python')` | `body = f.read()` / `body = body.replace('java', 'python')` |
