@@ -9,6 +9,7 @@
 | 1 | Q1 | [홀수 짝수 판별 함수를 람다와 조건부 표현식으로 줄이기](#사례-1-홀수-짝수-판별-함수를-람다와-조건부-표현식으로-줄이기-q1) | `SyntaxError` |
 | 2 | Q2 | [입력 개수에 상관없는 함수는 `*args`로 만든다](#사례-2-입력-개수가-정해지지-않은-함수는-args-q2) | `TypeError` |
 | 3 | Q3 | [`input()` 결과는 문자열이라 `int(input())`으로 바꾼다](#사례-3-input-결과를-숫자로-바꾸기는-intinput-q3) | 결과 착각 (`36`) + `AttributeError` |
+| 4 | Q4 | [`"".join([...])` 하나하나 쪼개 보기](#사례-4-joinyou-need-python-쪼개서-이해하기-q4) | `AttributeError` |
 
 ---
 
@@ -255,6 +256,98 @@ print("두 수의 합은 %s 입니다" % total)
 
 ---
 
+## 사례 4: `"".join(["you", "need", "python"])` 쪼개서 이해하기 (Q4)
+
+> **문제:** 다음 중 출력 결과가 다른 것 한 개를 고르기
+>
+> ```python
+> print("you" "need" "python")                  # ①
+> print("you" + "need" + "python")              # ②
+> print("you", "need", "python")                # ③
+> print("".join(["you", "need", "python"]))     # ④
+> ```
+
+### 📖 먼저, `print("".join(["you", "need", "python"]))` 하나씩 쪼개 보기
+
+안쪽부터 바깥쪽으로 한 조각씩 살펴봅니다.
+
+```
+print(  ""  .  join(  ["you", "need", "python"]  )  )
+  ④     ①   ②   ②          ③
+```
+
+| 조각 | 무엇인가 | 설명 |
+|------|----------|------|
+| ① `""` | 빈 문자열 | 따옴표 안에 아무것도 없는 문자열. 여기서는 **단어 사이에 끼워 넣을 "풀"** 역할 |
+| ② `.join(...)` | 문자열의 기능(메서드) | "괄호 안의 묶음을 **앞의 문자열로 이어 붙여라**"라는 뜻 |
+| ③ `["you", "need", "python"]` | 리스트 | 이어 붙일 단어 3개가 들어 있는 묶음 |
+| ④ `print(...)` | 출력 함수 | 완성된 문자열을 화면에 출력 |
+
+**실행 순서**
+
+```
+1) ["you", "need", "python"]          → 단어 3개짜리 리스트 준비
+2) "".join(리스트)                     → 단어 사이에 "" (아무것도 없음)을 끼워 연결
+      "you" + "" + "need" + "" + "python"
+3) 결과 문자열                          → "youneedpython"
+4) print("youneedpython")             → youneedpython 출력
+```
+
+**사이에 끼우는 문자열을 바꾸면?**
+
+| 코드 | 결과 |
+|------|------|
+| `"".join(["you", "need", "python"])` | `youneedpython` |
+| `" ".join(["you", "need", "python"])` | `you need python` |
+| `"-".join(["you", "need", "python"])` | `you-need-python` |
+
+👉 **`"끼울 문자".join(리스트)`** = "리스트의 문자열들 사이사이에 끼울 문자를 넣어 하나로 합친다"
+
+**보기 ①~④ 비교 (정답: ③)**
+
+| 보기 | 동작 | 결과 |
+|------|------|------|
+| ① `"you" "need" "python"` | 문자열을 나란히 쓰면 자동으로 이어 붙음 | `youneedpython` |
+| ② `"you" + "need" + "python"` | `+`로 문자열 이어 붙이기 | `youneedpython` |
+| ③ `"you", "need", "python"` | `print()`에 쉼표로 여러 값을 넘기면 **사이에 띄어쓰기**를 넣어 출력 | `you need python` ✅ |
+| ④ `"".join([...])` | 빈 문자열로 이어 붙이기 | `youneedpython` |
+
+### ① 에러 발생 코드 및 메시지
+
+```python
+print(["you", "need", "python"].join(""))
+```
+
+```
+AttributeError: 'list' object has no attribute 'join'
+```
+
+### ② 원인 분석
+
+1. **`join`은 리스트가 아니라 문자열이 가진 기능입니다.**
+   - 점(`.`) 앞에 오는 것이 기능의 주인입니다. (4장 사례 3 참고)
+   - 리스트에는 `join`이 없으니 "리스트에는 `join` 속성이 없어요"라는 `AttributeError`가 납니다.
+2. **주인공은 "끼워 넣을 문자열"입니다.**
+   - 영어 문장처럼 "리스트를 합쳐라"로 생각하면 리스트를 앞에 쓰기 쉽지만, 파이썬에서는 **"이 문자열(`""`)로 리스트를 이어라"**라고 써야 합니다.
+3. **(참고) 리스트 안에는 문자열만 있어야 합니다.**
+   - `"".join([1, 2, 3])`처럼 숫자가 들어 있으면 `TypeError: sequence item 0: expected str instance, int found`가 납니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+print("".join(["you", "need", "python"]))
+```
+
+```
+youneedpython
+```
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **`"끼울문자".join(리스트)`: 문자열이 주인공! 리스트 안의 문자열을 끼울 문자로 이어 붙여 하나의 문자열로 만든다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -262,3 +355,4 @@ print("두 수의 합은 %s 입니다" % total)
 | 1 | `lambda x: True if x % 2 == 1` | `lambda x: True if x % 2 == 1 else False` |
 | 2 | `def avg_numbers(args):` 에 값 여러 개 전달 | `def avg_numbers(*args):` |
 | 3 | `input1 + input2` (결과 `36`) / `int.input()` | `int(input())` 으로 감싸서 정수로 변환 |
+| 4 | `["you", "need", "python"].join("")` | `"".join(["you", "need", "python"])` |
