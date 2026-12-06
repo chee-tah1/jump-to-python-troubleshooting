@@ -13,7 +13,7 @@
 | 5 | Q5 | [파일은 쓰고 나서 `close()`로 닫는다](#사례-5-파일은-쓰고-나서-close로-닫기-q5) | 에러 없음 (빈 내용 출력) |
 | 6 | Q6 | [줄 바꿈은 `/n`이 아니라 `\n`](#사례-6-줄-바꿈은-n이-아니라-n-q6) | 에러 없음 (`/n`이 글자로 저장됨) |
 | 7 | Q7 | [파일 내용을 읽어 `replace()`로 바꾸기](#사례-7-파일-내용을-읽어-replace로-바꾸기-q7) | `AttributeError` + `NameError` |
-| 8 | Q8 | [`sys.argv`로 실행할 때 값 넘겨받기 (VS Code 에디터 vs 터미널)](#사례-8-sysargv로-실행할-때-값-넘겨받기-q8) | `SyntaxError` + `ValueError` + `TypeError` |
+| 8 | Q8 | [`sys.argv`로 실행할 때 값 넘겨받기 (VS Code 에디터 vs 터미널)](#사례-8-sysargv로-실행할-때-값-넘겨받기-q8) | `SyntaxError` + `ValueError` + `TypeError` (2종) |
 
 ---
 
@@ -755,6 +755,17 @@ print(result)
 TypeError: unsupported operand type(s) for +=: 'int' and 'str'
 ```
 
+**[실수 4] 값을 꺼낼 때 대괄호 대신 소괄호를 씀**
+
+```python
+import sys
+print(sys.argv(1))
+```
+
+```
+TypeError: 'list' object is not callable
+```
+
 ### ② 원인 분석
 
 1. **[실수 1] `python 파일이름`은 파이썬 코드가 아니라 터미널 명령어입니다.**
@@ -767,6 +778,25 @@ TypeError: unsupported operand type(s) for +=: 'int' and 'str'
 3. **[실수 3] `sys.argv`의 값은 모두 문자열입니다.**
    - 터미널에서 `1`을 넘겨도 `input()`처럼 문자열 `'1'`로 들어옵니다. (4장 사례 3 참고)
    - 정수 `0`에 문자열을 더하려니 `TypeError`가 납니다. 👉 **`int(number)`**로 바꿔서 더해야 합니다.
+4. **[실수 4] 왜 `sys.argv()`가 아니라 `sys.argv[]`일까?**
+   - **`sys.argv`는 함수가 아니라 리스트(값이 담긴 변수)이기 때문입니다.**
+     - 괄호 모양에 따라 하는 일이 완전히 다릅니다.
+
+     | 괄호 | 하는 일 | 예시 |
+     |------|---------|------|
+     | 소괄호 `()` | 함수·메서드를 **실행(호출)**한다 | `print("hi")`, `len(a)`, `sys.exit()` |
+     | 대괄호 `[]` | 리스트·문자열 등에서 값을 **꺼낸다** (인덱싱·슬라이싱) | `a[0]`, `pin[7:]`, `sys.argv[1:]` |
+
+   - `sys.argv(1)`은 "`sys.argv`를 실행해라"라는 뜻이 되는데, 리스트는 실행할 수 있는 것이 아니라서 "리스트는 호출할 수 없어요(`not callable`)"라는 `TypeError`가 납니다. (2장 사례 2의 `pin(0:7)`과 같은 실수)
+   - **같은 `sys` 안에서도 종류가 다릅니다.**
+
+     | 이름 | 종류 | 쓰는 법 |
+     |------|------|---------|
+     | `sys.argv` | 리스트 (값) | `sys.argv[1]`, `sys.argv[1:]` 처럼 **대괄호로 꺼내기** |
+     | `sys.exit` | 함수 (기능) | `sys.exit()` 처럼 **소괄호로 실행** |
+     | `sys.path` | 리스트 (값) | `sys.path.append(...)` 처럼 리스트 메서드 사용 |
+
+   - 💡 구분하는 팁: `print(type(sys.argv))`를 찍으면 `<class 'list'>`가 나옵니다. 리스트면 `[]`로 꺼낸다!
 
 ### ③ 수정된 코드 (정답)
 
@@ -794,7 +824,7 @@ C:\doit> python myargv.py 1 2 3 4 5 6 7 8 9 10
 
 ### ④ 한 줄 핵심 요약
 
-> 💡 **코드는 에디터(작업대)에 적고, 터미널에서 `python 파일이름 값들`로 실행! `sys.argv`는 문자열 리스트이고 0번은 파일 이름이니 `sys.argv[1:]` + `int()`로 쓴다.**
+> 💡 **코드는 에디터(작업대)에 적고, 터미널에서 `python 파일이름 값들`로 실행! `sys.argv`는 함수가 아닌 문자열 리스트라 `()`가 아닌 `[]`로 꺼내고, 0번은 파일 이름이니 `sys.argv[1:]` + `int()`로 쓴다.**
 
 ---
 
@@ -809,4 +839,4 @@ C:\doit> python myargv.py 1 2 3 4 5 6 7 8 9 10
 | 5 | `write()` 후 닫지 않고 바로 `read()` | `f1.close()` 후 읽기, 또는 `with open(...) as f:` |
 | 6 | `f.write("/n")` | `f.write('\n')` (`"\n"`도 동일), 이어 쓰기는 `'a'` 모드 |
 | 7 | `body = print(f.read())` / `replace('java', 'python')` | `body = f.read()` / `body = body.replace('java', 'python')` |
-| 8 | 에디터에 `python myargv.py ...` 적기 / `sys.argv` 전부 더하기 / `int()` 없이 더하기 | 코드는 에디터, 실행은 터미널 / `sys.argv[1:]` / `int(number)` |
+| 8 | 에디터에 `python myargv.py ...` 적기 / `sys.argv` 전부 더하기 / `int()` 없이 더하기 / `sys.argv(1)` | 코드는 에디터, 실행은 터미널 / `sys.argv[1:]` / `int(number)` / `sys.argv[1]` (리스트라 대괄호) |
