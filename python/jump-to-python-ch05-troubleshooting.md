@@ -13,6 +13,7 @@
 | 5 | Q9 | [`os.chdir()`로 이동하고 `os.popen()`으로 명령 결과 받기](#사례-5-oschdir로-이동하고-ospopen으로-명령-결과-받기-q9) | 결과 착각 (`<os._wrap_close object>`) + `FileNotFoundError` |
 | 6 | Q10 | [`glob`으로 `.py` 파일만 찾기](#사례-6-glob으로-py-파일만-찾기-q10) | 결과 착각 (`[]`) + `TypeError` |
 | 7 | Q11 | [`time.strftime()`으로 날짜와 시간 형식 맞추기](#사례-7-timestrftime으로-날짜와-시간-형식-맞추기-q11) | 결과 착각 (월·분 뒤바뀜) + `TypeError` |
+| 8 | Q12 | [`random`으로 로또 번호 만들기](#사례-8-random으로-로또-번호-만들기-q12) | `SyntaxError` + `TypeError` |
 
 ---
 
@@ -716,6 +717,126 @@ print(time.strftime("%Y/%m/%d %H:%M:%S"))
 
 ---
 
+## 사례 8: `random`으로 로또 번호 만들기 (Q12)
+
+> **문제:** `random` 모듈을 사용해 로또 번호(1~45 사이의 숫자 6개)를 생성하기 (단, 중복된 숫자가 있으면 안 됨)
+
+### 📖 먼저, `random` 모듈의 주요 함수
+
+| 함수 | 하는 일 | 예시 결과 |
+|------|---------|-----------|
+| `random.random()` | 0.0 이상 1.0 미만의 **실수 1개** (괄호 안에 아무것도 안 넣음) | `0.9674735073403251` |
+| `random.randint(a, b)` | a 이상 **b 이하**의 정수 1개 (b 포함!) | `random.randint(1, 45)` → `17` |
+| `random.choice(묶음)` | 묶음에서 아무거나 **1개** 고르기 | `random.choice([1, 2, 3])` → `2` |
+| `random.sample(묶음, 개수)` | 묶음에서 **중복 없이** 여러 개 고르기 | `random.sample(range(1, 46), 6)` → `[9, 37, 5, 17, 8, 32]` |
+| `random.shuffle(리스트)` | 리스트 순서를 섞기 (원본을 바꾸고 `None` 반환) | |
+
+### ① 에러 발생 코드 및 메시지
+
+```python
+import random
+print(random.random(range([1:46], 6)))
+```
+
+```
+    print(random.random(range([1:46], 6)))
+                                ^
+SyntaxError: invalid syntax
+```
+
+### ② 원인 분석
+
+이 한 줄에는 실수가 **3개** 겹쳐 있습니다. 안쪽부터 하나씩 풀어 봅니다.
+
+```
+random.random( range( [1:46] , 6 ) )
+     ③           ②      ①
+```
+
+#### ① `[1:46]` → 슬라이싱 문법을 숫자 범위로 착각 (`SyntaxError`)
+
+- `[시작:끝]`은 **이미 있는 리스트·문자열을 자를 때만** 쓰는 문법입니다. (2장 사례 2의 `pin[0:6]`)
+  - `pin[0:6]`처럼 **자를 대상(`pin`)이 앞에** 있어야 합니다.
+- `[1:46]`은 자를 대상 없이 혼자 있어서 파이썬이 문법으로 인식하지 못하고, `^` 표시로 `:` 위치를 가리키며 `SyntaxError`를 냅니다.
+- 👉 "1부터 45까지 숫자"를 만들려면 **`range(1, 46)`**처럼 **쉼표**로 씁니다. (3장 사례 2)
+
+  | 쓰는 곳 | 문법 | 구분 기호 |
+  |---------|------|-----------|
+  | 자르기 (슬라이싱) | `pin[0:6]` | 대괄호 + **콜론 `:`** |
+  | 범위 만들기 | `range(1, 46)` | 소괄호 + **쉼표 `,`** |
+
+#### ② `range(..., 6)` → "6개 뽑기"가 아니라 "6씩 건너뛰기"
+
+- `range()`의 세 번째 자리는 **간격(step)**입니다: `range(시작, 끝, 간격)`
+- 그래서 `range(1, 46, 6)`은 "6개를 뽑아라"가 아니라 **`1, 7, 13, 19, 25, 31, 37, 43`**처럼 6씩 건너뛴 숫자입니다.
+- 👉 `range()`는 **범위만** 만들고, "몇 개를 뽑을지"는 뽑는 함수(`random.sample`)에 알려 줘야 합니다.
+
+#### ③ `random.random(...)` → 괄호 안에 아무것도 받지 않는 함수 (`TypeError`)
+
+- `random.random()`은 **0.0~1.0 사이 실수 하나**를 돌려주는 함수라서 괄호 안에 값을 넣을 수 없습니다.
+- ①을 고쳐도 `random.random(range(1, 46))`처럼 값을 넣으면 다음 에러가 납니다.
+
+  ```
+  TypeError: Random.random() takes no arguments (1 given)
+  ```
+
+- 👉 정해진 범위에서 **정수**를 뽑을 때는 `random.randint()`나 `random.sample()`을 씁니다.
+
+#### ④ (참고) 중복을 막아야 한다는 조건
+
+- `randint`로 그냥 6번 뽑으면 `[17, 39, 14, 39, 3, 38]`처럼 **같은 숫자가 나올 수 있습니다.**
+- 그래서 ⓐ 이미 뽑은 숫자인지 확인하며 뽑거나, ⓑ 처음부터 중복 없이 뽑아 주는 `random.sample()`을 씁니다.
+
+### ③ 수정된 코드 (정답)
+
+**방법 1. `random.sample()`로 한 줄에 (가장 간단)**
+
+```python
+import random
+
+print(random.sample(range(1, 46), 6))   # 1~45 중에서 중복 없이 6개
+```
+
+```
+[9, 37, 5, 17, 8, 32]
+```
+
+```
+random.sample( range(1, 46) , 6 )
+                 ▲            ▲
+          1~45 숫자 묶음    몇 개 뽑을지
+```
+
+**방법 2. `randint()` + `while`문으로 직접 중복 확인 (책의 풀이)**
+
+```python
+import random
+
+result = []
+while len(result) < 6:              # 6개가 될 때까지 반복
+    num = random.randint(1, 45)     # 1~45 중 하나 (45 포함)
+    if num not in result:           # 아직 안 뽑은 숫자면
+        result.append(num)          # 추가
+
+print(result)
+```
+
+```
+[4, 6, 24, 11, 43, 20]
+```
+
+(무작위라서 실행할 때마다 숫자가 달라집니다.)
+
+> 📝 (참고) 로또처럼 작은 수부터 보고 싶으면 `sorted()`로 정렬합니다: `print(sorted(random.sample(range(1, 46), 6)))` → `[5, 8, 9, 17, 32, 37]` (2장 사례 3 참고)
+
+> ⚠️ `randint(1, 45)`는 **45를 포함**하지만, `range(1, 46)`은 **46을 포함하지 않습니다.** 둘 다 "1~45"를 뜻하지만 끝 숫자를 쓰는 규칙이 다르니 주의하세요.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **범위는 `[1:46]`이 아니라 `range(1, 46)`! `random.random()`은 괄호가 빈 실수 뽑기이고, 중복 없는 로또 번호는 `random.sample(range(1, 46), 6)`.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -727,3 +848,4 @@ print(time.strftime("%Y/%m/%d %H:%M:%S"))
 | 5 | `print(os.popen("dir"))` / 이동 없이 `dir` 실행 | `os.chdir("c:/doit")`로 먼저 이동 → `print(os.popen("dir").read())` |
 | 6 | `glob.glob("c:/doit/.py")` (결과 `[]`) / `glob("c:/doit/*.py")` | `glob.glob("c:/doit/*.py")` (`*` 와일드카드, `모듈.함수`) |
 | 7 | `time.strftime("%Y/%M/%d %H:%m:%S")` (월·분 뒤바뀜) / `time.strftime()` | `time.strftime("%Y/%m/%d %H:%M:%S")` (월 `%m`, 분 `%M`) |
+| 8 | `random.random(range([1:46], 6))` | `random.sample(range(1, 46), 6)` (범위는 쉼표, 뽑을 개수는 `sample`에) |
