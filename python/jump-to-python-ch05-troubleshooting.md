@@ -18,6 +18,7 @@
 | 10 | Q14 | [`operator.itemgetter`로 기록순 정렬하기](#사례-10-operatoritemgetter로-기록순-정렬하기-q14) | `AttributeError` + `TypeError` |
 | 11 | Q15 | [`itertools.combinations`로 2명 뽑는 경우의 수 나열하기](#사례-11-itertoolscombinations로-2명-뽑는-경우의-수-나열하기-q15) | `SyntaxError` + `AttributeError` |
 | 12 | Q16 | [`itertools.permutations` 결과를 문자열로 합치기](#사례-12-itertoolspermutations-결과를-문자열로-합치기-q16) | 에러 없음 (튜플 모양으로 출력) |
+| 13 | Q17 | [`random.sample`과 `itertools.zip_longest`로 할 일 나누기](#사례-13-randomsample과-itertoolszip_longest로-할-일-나누기-q17) | 결과 착각 (2명 누락, `None`) + `TypeError` |
 
 ---
 
@@ -1329,6 +1330,140 @@ dcba
 
 ---
 
+## 사례 13: `random.sample`과 `itertools.zip_longest`로 할 일 나누기 (Q17)
+
+> **문제:** 다음 5명이 있다.
+>
+> ```python
+> ['김승현', '김진호', '강춘자', '이예준', '김현주']
+> ```
+>
+> 그리고 해야 할 일은 다음처럼 3가지가 있다.
+>
+> ```python
+> ['청소', '빨래', '설거지']
+> ```
+>
+> 5명을 무작위로 섞어 앞의 3명에게 차례로 해야 할 일인 `["청소", "빨래", "설거지"]`를 지정하고, 나머지 2명에게는 `"휴식"`을 지정할 수 있는 프로그램을 작성하시오. (`random.sample`과 `itertools.zip_longest`를 사용해 보자)
+
+### 📖 먼저, 사용할 두 함수 알아보기
+
+#### ① `random.sample(묶음, 개수)`로 무작위로 섞기
+
+- 5장 사례 8의 로또 번호처럼, 묶음에서 **중복 없이** `개수`만큼 뽑습니다.
+- **전체 개수만큼 뽑으면** = 전부 다 뽑되 순서만 무작위 = **섞기**와 같습니다.
+
+```python
+random.sample(people, 5)     # 5명 중 5명을 무작위 순서로 → 섞인 새 리스트
+```
+
+#### ② `zip`과 `itertools.zip_longest`로 두 리스트를 짝짓기
+
+- **`zip(A, B)`** = 두 리스트에서 같은 순서끼리 **짝을 지어** 줍니다. 단, **짧은 쪽이 끝나면 멈춥니다.**
+- **`itertools.zip_longest(A, B, fillvalue=값)`** = **긴 쪽이 끝날 때까지** 짝을 짓고, 짧은 쪽에서 모자라는 자리는 `fillvalue`로 **채워 줍니다.**
+
+```
+사람 (5명)   김진호   김현주   이예준    강춘자   김승현
+              │        │        │         │        │
+할 일 (3개)   청소     빨래    설거지      ?        ?
+
+zip                     → 3쌍에서 멈춤 (강춘자, 김승현 빠짐) ❌
+zip_longest             → 5쌍, 빈자리는 None                ❌
+zip_longest(fillvalue='휴식') → 5쌍, 빈자리는 '휴식'         ✅
+```
+
+### ① 코드 및 예상과 다른 결과 / 에러 메시지
+
+**[실수 1] `zip()`을 씀 → 2명이 사라짐**
+
+```python
+import random
+
+people = ['김승현', '김진호', '강춘자', '이예준', '김현주']
+duty = ['청소', '빨래', '설거지']
+
+people = random.sample(people, 5)
+print(list(zip(people, duty)))
+```
+
+```
+[('김진호', '청소'), ('김현주', '빨래'), ('이예준', '설거지')]
+```
+
+**[실수 2] `zip_longest()`에 `fillvalue`를 안 줌 → `None`이 들어감**
+
+```python
+print(list(itertools.zip_longest(people, duty)))
+```
+
+```
+[('김진호', '청소'), ('김현주', '빨래'), ('이예준', '설거지'), ('강춘자', None), ('김승현', None)]
+```
+
+**[실수 3] `random.sample()`에 뽑을 개수를 안 줌**
+
+```python
+people = random.sample(people)
+```
+
+```
+TypeError: Random.sample() missing 1 required positional argument: 'k'
+```
+
+### ② 원인 분석
+
+1. **[실수 1] `zip()`은 짧은 쪽에 맞춰서 멈춥니다.**
+   - 할 일이 3개뿐이라 3쌍만 만들고 끝나서, 나머지 2명은 **결과에서 아예 빠집니다.** 에러가 안 나서 놓치기 쉽습니다.
+   - 👉 길이가 다른 두 리스트를 **긴 쪽 기준으로** 짝지으려면 `itertools.zip_longest()`를 씁니다.
+2. **[실수 2] `zip_longest()`는 빈자리를 기본으로 `None`(아무것도 없음)으로 채웁니다.**
+   - 문제는 나머지 2명에게 `"휴식"`을 주라고 했으므로, **`fillvalue='휴식'`**으로 빈자리를 무엇으로 채울지 알려 줘야 합니다.
+3. **[실수 3] `random.sample()`은 "몇 개 뽑을지"가 꼭 필요합니다.**
+   - 에러 메시지의 `k`가 바로 **뽑을 개수** 자리입니다. 섞기만 하려면 전체 인원 수인 `5`(또는 `len(people)`)를 넣습니다.
+4. **(참고) `random.shuffle()`과의 차이**
+
+   | 함수 | 하는 일 | 돌려주는 값 |
+   |------|---------|-------------|
+   | `random.sample(people, 5)` | 섞은 **새 리스트**를 만듦 (원본 그대로) | 섞인 리스트 ✅ |
+   | `random.shuffle(people)` | **원본**을 직접 섞음 | `None` |
+
+   - 그래서 `people = random.shuffle(people)`처럼 쓰면 `people`에 `None`이 들어갑니다. (2장 사례 3의 `.sort()`와 같은 함정)
+5. **(참고) 짝짓는 순서**
+   - `zip_longest(people, duty, ...)`는 `('김진호', '청소')`처럼 **(사람, 할 일)** 순서로, `zip_longest(duty, people, ...)`는 `('청소', '김진호')`처럼 **(할 일, 사람)** 순서로 묶입니다. 어느 쪽이든 짝은 같습니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+import random
+import itertools
+
+people = ['김승현', '김진호', '강춘자', '이예준', '김현주']
+duty = ['청소', '빨래', '설거지']
+
+random_people = random.sample(people, len(people))   # 5명을 무작위로 섞기
+
+result = itertools.zip_longest(random_people, duty, fillvalue='휴식')
+for person, work in result:
+    print(person, work)
+```
+
+```
+김진호 청소
+김현주 빨래
+이예준 설거지
+강춘자 휴식
+김승현 휴식
+```
+
+(무작위라서 실행할 때마다 사람 순서가 달라집니다.)
+
+> 📝 `zip_longest()`의 결과도 `combinations`처럼 **하나씩 꺼내 주는 상자**라서, `print(list(result))`로 한 번에 보거나 `for`문으로 꺼냅니다. (5장 사례 11 참고) `for person, work in result:`처럼 쓰면 튜플 `('김진호', '청소')`의 두 값을 각각 `person`, `work`에 나눠 담습니다.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **섞기는 `random.sample(people, len(people))`, 길이가 다른 두 리스트 짝짓기는 `zip_longest(..., fillvalue='휴식')`! `zip()`은 짧은 쪽에서 멈춘다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -1345,3 +1480,4 @@ dcba
 | 10 | `operator.itemgetter.data()` / `key=operator.itemgetter` | `sorted(data, key=itemgetter(1))` (변수는 괄호 안, 위치 번호 필수) |
 | 11 | `result.read() = itertools.combinations(data, 2)` / `result.read()` | `result = itertools.combinations(data, 2)` → `print(list(result))` |
 | 12 | `print(list(itertools.permutations(data, 4)))` (튜플 모양) | `", ".join(["".join(x) for x in itertools.permutations(data, 4)])` |
+| 13 | `zip(people, duty)` (2명 누락) / `fillvalue` 없음 (`None`) / `random.sample(people)` | `itertools.zip_longest(random.sample(people, len(people)), duty, fillvalue='휴식')` |
