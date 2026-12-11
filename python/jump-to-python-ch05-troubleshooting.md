@@ -14,6 +14,7 @@
 | 6 | Q10 | [`glob`으로 `.py` 파일만 찾기](#사례-6-glob으로-py-파일만-찾기-q10) | 결과 착각 (`[]`) + `TypeError` |
 | 7 | Q11 | [`time.strftime()`으로 날짜와 시간 형식 맞추기](#사례-7-timestrftime으로-날짜와-시간-형식-맞추기-q11) | 결과 착각 (월·분 뒤바뀜) + `TypeError` |
 | 8 | Q12 | [`random`으로 로또 번호 만들기](#사례-8-random으로-로또-번호-만들기-q12) | `SyntaxError` + `TypeError` |
+| 9 | Q13 | [`datetime.date`로 두 날짜 사이의 일수 구하기](#사례-9-datetimedate로-두-날짜-사이의-일수-구하기-q13) | `SyntaxError` + `TypeError` |
 
 ---
 
@@ -837,6 +838,111 @@ print(result)
 
 ---
 
+## 사례 9: `datetime.date`로 두 날짜 사이의 일수 구하기 (Q13)
+
+> **문제:** 영철이 누나의 생일은 1995년 11월 20일이고, 영철이의 생일은 1998년 10월 6일이다. 영철이 누나는 영철이보다 며칠 더 먼저 태어났을까? (날짜를 계산할 때는 `datetime.date` 함수를 사용해 보자)
+
+### 📖 먼저, `datetime.date`란?
+
+- **`datetime.date(연, 월, 일)`** = 연·월·일 숫자 3개를 넣어 **날짜 객체**를 만드는 함수입니다.
+- 날짜 객체끼리는 **빼기(`-`)**를 할 수 있고, 그 결과로 **두 날짜 사이의 기간**(`timedelta` 객체)이 나옵니다.
+- 기간에서 **`.days`**를 꺼내면 며칠인지 **정수**로 알 수 있습니다.
+
+```
+datetime.date(1998, 10, 6)  -  datetime.date(1995, 11, 20)
+      영철이 생일 (나중)           누나 생일 (먼저)
+                        │
+                        ▼
+            1051 days, 0:00:00   ← timedelta (기간)
+                        │  .days
+                        ▼
+                      1051       ← 정수 (일수)
+```
+
+- 💡 날짜 계산을 직접 하려면 달마다 다른 날수(30일, 31일, 2월 28·29일)와 윤년까지 따져야 하지만, `datetime.date`는 이걸 **알아서** 계산해 줍니다.
+
+### ① 에러 발생 코드 및 메시지
+
+**[실수 1] 10월 6일을 `10, 06`으로 씀**
+
+```python
+import datetime
+day2 = datetime.date(1998, 10, 06)
+```
+
+```
+SyntaxError: leading zeros in decimal integer literals are not permitted; use an 0o prefix for octal integers
+```
+
+**[실수 2] 날짜를 문자열 하나로 넣음**
+
+```python
+import datetime
+day1 = datetime.date("1995-11-20")
+```
+
+```
+TypeError: 'str' object cannot be interpreted as an integer
+```
+
+**[실수 3] `datetime(...)`처럼 모듈을 바로 호출**
+
+```python
+import datetime
+day1 = datetime(1995, 11, 20)
+```
+
+```
+TypeError: 'module' object is not callable. Did you mean: 'datetime.datetime(...)'?
+```
+
+### ② 원인 분석
+
+1. **[실수 1] 파이썬 정수는 `0`으로 시작할 수 없습니다.**
+   - 날짜를 `06`, `09`처럼 두 자리로 맞춰 쓰는 습관 때문에 자주 하는 실수입니다.
+   - 파이썬에서 `06`처럼 앞에 `0`을 붙인 숫자는 허용되지 않아 `SyntaxError`가 납니다. (에러 메시지의 `octal`은 8진수라는 뜻으로, 8진수를 쓰려면 `0o`를 붙이라는 안내입니다. 날짜와는 상관없으니 신경 쓰지 않아도 됩니다.)
+   - 👉 **`6`**처럼 앞의 `0`을 빼고 씁니다. (`time.strftime()`의 `%m`이 `04`처럼 출력하는 것과 헷갈리지 않기!)
+2. **[실수 2] `datetime.date()`는 연·월·일을 숫자 3개로 따로 받습니다.**
+   - `"1995-11-20"`은 글자들이 이어진 **문자열 하나**라서, 첫 번째 자리(연도)에 정수 대신 문자열이 들어와 `TypeError`가 납니다. (4장 사례 3처럼 숫자 자리에 문자열이 들어온 경우)
+   - 👉 `datetime.date(1995, 11, 20)`처럼 **쉼표로 나눈 정수 3개**를 넣습니다. 하나라도 빠지면 `TypeError: function missing required argument 'day'`처럼 빠진 값을 알려 줍니다.
+3. **[실수 3] `datetime`은 모듈 이름이고, 날짜를 만드는 건 그 안의 `date`입니다.**
+   - 5장 사례 6의 `glob.glob`과 같은 상황입니다. **`모듈.기능`** 모양으로 `datetime.date(...)`라고 써야 합니다.
+
+     ```
+     datetime  .  date(1995, 11, 20)
+        ▲          ▲
+       모듈       날짜를 만드는 기능
+     ```
+
+   - `import datetime` 없이 `date(1995, 11, 20)`만 쓰면 `NameError: name 'date' is not defined`가 납니다.
+4. **(참고) 빼는 순서와 `.days`**
+   - **나중 날짜 - 먼저 날짜**로 빼야 양수가 나옵니다. 반대로 빼면 `-1051`이 됩니다.
+   - `print(diff)`만 하면 `1051 days, 0:00:00`처럼 기간 객체 모양 그대로 나옵니다. 숫자만 필요하면 **`diff.days`**를 씁니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+import datetime
+
+day1 = datetime.date(1995, 11, 20)   # 누나 생일
+day2 = datetime.date(1998, 10, 6)    # 영철이 생일 (06이 아니라 6)
+
+diff = day2 - day1                   # 나중 날짜 - 먼저 날짜
+print(diff.days)
+```
+
+```
+1051
+```
+
+👉 영철이 누나는 영철이보다 **1051일** 먼저 태어났습니다.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **`datetime.date(연, 월, 일)`로 날짜를 만들고 `나중 - 먼저`로 빼서 `.days`로 일수를 꺼낸다! 숫자는 `06`이 아니라 `6`.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -849,3 +955,4 @@ print(result)
 | 6 | `glob.glob("c:/doit/.py")` (결과 `[]`) / `glob("c:/doit/*.py")` | `glob.glob("c:/doit/*.py")` (`*` 와일드카드, `모듈.함수`) |
 | 7 | `time.strftime("%Y/%M/%d %H:%m:%S")` (월·분 뒤바뀜) / `time.strftime()` | `time.strftime("%Y/%m/%d %H:%M:%S")` (월 `%m`, 분 `%M`) |
 | 8 | `random.random(range([1:46], 6))` | `random.sample(range(1, 46), 6)` (범위는 쉼표, 뽑을 개수는 `sample`에) |
+| 9 | `datetime.date(1998, 10, 06)` / `datetime.date("1995-11-20")` / `datetime(...)` | `datetime.date(1998, 10, 6) - datetime.date(1995, 11, 20)` → `.days` (`1051`) |
