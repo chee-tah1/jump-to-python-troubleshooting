@@ -16,6 +16,7 @@
 | 8 | Q12 | [`random`으로 로또 번호 만들기](#사례-8-random으로-로또-번호-만들기-q12) | `SyntaxError` + `TypeError` |
 | 9 | Q13 | [`datetime.date`로 두 날짜 사이의 일수 구하기](#사례-9-datetimedate로-두-날짜-사이의-일수-구하기-q13) | `SyntaxError` + `TypeError` |
 | 10 | Q14 | [`operator.itemgetter`로 기록순 정렬하기](#사례-10-operatoritemgetter로-기록순-정렬하기-q14) | `AttributeError` + `TypeError` |
+| 11 | Q15 | [`itertools.combinations`로 2명 뽑는 경우의 수 나열하기](#사례-11-itertoolscombinations로-2명-뽑는-경우의-수-나열하기-q15) | `SyntaxError` + `AttributeError` |
 
 ---
 
@@ -1085,6 +1086,140 @@ for i, (name, record) in enumerate(result, 1):   # 1부터 번호 매기기
 
 ---
 
+## 사례 11: `itertools.combinations`로 2명 뽑는 경우의 수 나열하기 (Q15)
+
+> **문제:** 다음 4명의 학생 중 청소 당번 2명을 뽑을 수 있는 경우의 수를 모두 나열하기
+>
+> ```python
+> data = ['나지혜', '성성민', '윤지현', '김정숙']
+> ```
+
+### 📖 먼저, `itertools.combinations`란?
+
+- **`itertools.combinations(묶음, 개수)`** = 묶음에서 **순서 상관없이** `개수`만큼 뽑는 **모든 조합**을 만들어 주는 함수입니다. (combination = 조합)
+- 청소 당번은 "나지혜·성성민"이든 "성성민·나지혜"든 **같은 두 사람**이므로, 순서를 따지지 않는 **조합**을 씁니다.
+
+```
+4명 중 2명 뽑기 (조합)  →  4 × 3 ÷ 2 = 6가지
+
+나지혜 ─┬─ 성성민
+        ├─ 윤지현
+        └─ 김정숙
+성성민 ─┬─ 윤지현
+        └─ 김정숙
+윤지현 ─── 김정숙
+```
+
+**조합 vs 순열**
+
+| 함수 | 순서 | 4명 중 2명 | 예시 |
+|------|------|-----------|------|
+| `itertools.combinations(data, 2)` | **상관없음** (조합) | 6가지 | 청소 당번 2명 |
+| `itertools.permutations(data, 2)` | **따짐** (순열) | 12가지 | 반장 1명 + 부반장 1명 |
+
+### ① 에러 발생 코드 및 메시지
+
+**[실수 1] 변수 이름 자리에 `result.read()`를 씀**
+
+```python
+import itertools
+
+data = ['나지혜', '성성민', '윤지현', '김정숙']
+
+result.read() = itertools.combinations(data, 2)
+print(result.read())
+```
+
+```
+    result.read() = itertools.combinations(data, 2)
+    ^^^^^^^^^^^^^
+SyntaxError: cannot assign to function call here. Maybe you meant '==' instead of '='?
+```
+
+**[실수 2] 변수에 담은 뒤 `.read()`로 꺼내려고 함**
+
+```python
+result = itertools.combinations(data, 2)
+print(result.read())
+```
+
+```
+AttributeError: 'itertools.combinations' object has no attribute 'read'
+```
+
+### ② 원인 분석
+
+1. **[실수 1] `=`의 왼쪽에는 "이름(변수)"만 올 수 있습니다.**
+   - `=`는 "오른쪽 값을 왼쪽 **이름표**에 붙여라"라는 뜻입니다. (2장 사례 1, 8 참고)
+   - `result.read()`는 이름표가 아니라 **"`read`를 실행해라"라는 함수 호출**이라서, 그 자리에 값을 넣을 수 없습니다. 그래서 "함수 호출에는 값을 대입할 수 없어요"라는 `SyntaxError`가 납니다.
+   - 게다가 이 줄이 실행될 때는 `result`라는 변수가 **아직 만들어지지도 않은** 상태입니다.
+   - 👉 **`result = itertools.combinations(data, 2)`**처럼 왼쪽에는 이름만 씁니다.
+
+     ```
+     result.read()  =  itertools.combinations(data, 2)    ❌ 왼쪽이 함수 호출
+     result         =  itertools.combinations(data, 2)    ✅ 왼쪽이 이름
+     ```
+
+2. **[실수 2] `.read()`는 파일(처럼 열린 객체) 전용 기능입니다.**
+   - 4장 사례 7의 `f.read()`, 5장 사례 5의 `os.popen().read()`처럼 **파일처럼 열린 객체**에만 `read`가 있습니다.
+   - `combinations`가 돌려주는 것은 **"조합을 하나씩 꺼내 줄 수 있는 상자"(combinations 객체)**라서 `read` 기능이 없습니다. 그래서 `AttributeError`가 납니다.
+   - 그렇다고 그냥 `print(result)`를 하면 `<itertools.combinations object at 0x...>`처럼 상자 정보만 나옵니다. (5장 사례 3의 `<filter object>`와 같은 상황)
+   - 👉 **`list()`로 감싸서** 상자를 풀거나, **`for`문으로 하나씩** 꺼냅니다.
+
+     | 결과를 꺼내는 방법 | 쓰는 곳 |
+     |--------------------|---------|
+     | `.read()` | 파일, `os.popen()` 결과 |
+     | `list(...)` 또는 `for`문 | `filter()`, `map()`, `itertools.combinations()` 결과 |
+
+3. **(주의) combinations 상자는 한 번 꺼내면 비어 버립니다.**
+   - `list(result)`를 한 번 하면 상자 안의 조합을 모두 꺼낸 것이라, 다시 `list(result)`를 하면 `[]`가 나옵니다.
+   - 여러 번 쓸 거라면 처음부터 `result = list(itertools.combinations(data, 2))`처럼 **리스트로 바꿔서 저장**해 둡니다.
+
+### ③ 수정된 코드 (정답)
+
+**방법 1. `list()`로 한 번에 보기**
+
+```python
+import itertools
+
+data = ['나지혜', '성성민', '윤지현', '김정숙']
+
+result = itertools.combinations(data, 2)   # 왼쪽에는 이름만
+print(list(result))                        # list()로 상자를 풀어서 출력
+```
+
+```
+[('나지혜', '성성민'), ('나지혜', '윤지현'), ('나지혜', '김정숙'), ('성성민', '윤지현'), ('성성민', '김정숙'), ('윤지현', '김정숙')]
+```
+
+**방법 2. `for`문으로 한 줄에 하나씩 보기**
+
+```python
+import itertools
+
+data = ['나지혜', '성성민', '윤지현', '김정숙']
+
+for pair in itertools.combinations(data, 2):
+    print(pair)
+```
+
+```
+('나지혜', '성성민')
+('나지혜', '윤지현')
+('나지혜', '김정숙')
+('성성민', '윤지현')
+('성성민', '김정숙')
+('윤지현', '김정숙')
+```
+
+👉 청소 당번 2명을 뽑는 경우는 모두 **6가지**입니다.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **`=` 왼쪽엔 이름만! `itertools.combinations(data, 2)`의 결과는 `.read()`가 아니라 `list()`나 `for`문으로 꺼낸다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -1099,3 +1234,4 @@ for i, (name, record) in enumerate(result, 1):   # 1부터 번호 매기기
 | 8 | `random.random(range([1:46], 6))` | `random.sample(range(1, 46), 6)` (범위는 쉼표, 뽑을 개수는 `sample`에) |
 | 9 | `datetime.date(1998, 10, 06)` / `datetime.date("1995-11-20")` / `datetime(...)` | `datetime.date(1998, 10, 6) - datetime.date(1995, 11, 20)` → `.days` (`1051`) |
 | 10 | `operator.itemgetter.data()` / `key=operator.itemgetter` | `sorted(data, key=itemgetter(1))` (변수는 괄호 안, 위치 번호 필수) |
+| 11 | `result.read() = itertools.combinations(data, 2)` / `result.read()` | `result = itertools.combinations(data, 2)` → `print(list(result))` |
