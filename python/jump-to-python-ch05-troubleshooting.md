@@ -17,6 +17,7 @@
 | 9 | Q13 | [`datetime.date`로 두 날짜 사이의 일수 구하기](#사례-9-datetimedate로-두-날짜-사이의-일수-구하기-q13) | `SyntaxError` + `TypeError` |
 | 10 | Q14 | [`operator.itemgetter`로 기록순 정렬하기](#사례-10-operatoritemgetter로-기록순-정렬하기-q14) | `AttributeError` + `TypeError` |
 | 11 | Q15 | [`itertools.combinations`로 2명 뽑는 경우의 수 나열하기](#사례-11-itertoolscombinations로-2명-뽑는-경우의-수-나열하기-q15) | `SyntaxError` + `AttributeError` |
+| 12 | Q16 | [`itertools.permutations` 결과를 문자열로 합치기](#사례-12-itertoolspermutations-결과를-문자열로-합치기-q16) | 에러 없음 (튜플 모양으로 출력) |
 
 ---
 
@@ -1220,6 +1221,114 @@ for pair in itertools.combinations(data, 2):
 
 ---
 
+## 사례 12: `itertools.permutations` 결과를 문자열로 합치기 (Q16)
+
+> **문제:** `"abcd"` 문자열을 나열하는 경우의 수를 다음과 같이 모두 출력하기
+>
+> ```
+> abcd, abdc, adcb, (...생략...)
+> ```
+
+### 📖 먼저, `itertools.permutations`란?
+
+- **`itertools.permutations(묶음, 개수)`** = 묶음에서 `개수`만큼 뽑아 **순서까지 따져서** 나열하는 **모든 순열**을 만들어 주는 함수입니다. (permutation = 순열)
+- 글자를 나열하는 문제는 `abcd`와 `abdc`가 **다른 경우**이므로, 순서를 따지는 **순열**을 씁니다. (순서를 따지지 않는 조합은 5장 사례 11)
+- 4글자를 4자리에 나열하는 경우의 수 = 4 × 3 × 2 × 1 = **24가지**
+
+### ① 코드 및 예상과 다른 결과
+
+```python
+import itertools
+
+data = "abcd"
+
+result = itertools.permutations(data, 4)
+
+print(list(result))
+```
+
+- ❌ 예상한 결과: `abcd, abdc, acbd, ...`
+- ✅ 실제 결과: 글자가 하나씩 따로 떨어진 **튜플**의 리스트
+
+```
+[('a', 'b', 'c', 'd'), ('a', 'b', 'd', 'c'), ('a', 'c', 'b', 'd'), ... (24개)]
+```
+
+> ⚠️ 에러는 나지 않습니다. **순열 자체는 맞게 구했지만, 출력 모양이 문제와 다른** 경우입니다.
+
+### ② 원인 분석
+
+1. **`permutations()`는 문자열을 "글자 하나하나"로 나눠서 뽑습니다.**
+   - 문자열 `"abcd"`는 `'a'`, `'b'`, `'c'`, `'d'` 4개의 글자가 모인 묶음입니다. (2장 사례 2의 인덱싱처럼 글자 하나씩 꺼낼 수 있음)
+   - `permutations()`는 글자를 하나씩 뽑아 **튜플**로 묶어서 돌려주기 때문에 `'abcd'`가 아니라 `('a', 'b', 'c', 'd')` 모양이 됩니다.
+
+   ```
+   "abcd"  ──permutations──▶  ('a', 'b', 'c', 'd')   ← 튜플 (글자 4개가 따로따로)
+                                      │ "".join()
+                                      ▼
+                                   'abcd'             ← 문자열 (하나로 붙음)
+   ```
+
+2. **튜플 안의 글자를 다시 붙이려면 `"".join()`을 씁니다.** (4장 사례 4)
+   - `"".join(('a', 'b', 'c', 'd'))` → `'abcd'`
+   - 빈 문자열 `""`을 "풀"로 써서 글자 사이에 아무것도 넣지 않고 이어 붙입니다.
+
+3. **경우마다 `", "`를 끼워서 한 줄로 이으면 문제의 출력 모양이 됩니다.**
+   - 각 순열을 `"".join()`으로 문자열로 만든 뒤, 그 문자열들을 다시 `", ".join()`으로 쉼표와 띄어쓰기를 끼워 연결합니다.
+
+   ```
+   ('a','b','c','d')  →  "".join  →  'abcd' ┐
+   ('a','b','d','c')  →  "".join  →  'abdc' ├─ ", ".join ─▶ 'abcd, abdc, acbd, ...'
+   ('a','c','b','d')  →  "".join  →  'acbd' ┘
+   ```
+
+4. **(참고) `permutations(data, 4)`의 `4`는 생략할 수 있습니다.**
+   - 개수를 안 쓰면 **전체 길이(4)**만큼 뽑으므로 `itertools.permutations(data)`와 결과가 같습니다.
+
+### ③ 수정된 코드 (정답)
+
+**방법 1. 문제와 같은 모양으로 한 줄에 출력**
+
+```python
+import itertools
+
+data = "abcd"
+
+result = ["".join(x) for x in itertools.permutations(data, 4)]   # 튜플 → 문자열 (3장 사례 4 리스트 컴프리헨션)
+print(", ".join(result))                                         # 쉼표로 이어서 출력
+```
+
+```
+abcd, abdc, acbd, acdb, adbc, adcb, bacd, badc, bcad, bcda, bdac, bdca, cabd, cadb, cbad, cbda, cdab, cdba, dabc, dacb, dbac, dbca, dcab, dcba
+```
+
+**방법 2. `for`문으로 한 줄에 하나씩 출력 (이해하기 쉬운 방법)**
+
+```python
+import itertools
+
+data = "abcd"
+
+for x in itertools.permutations(data, 4):
+    print("".join(x))      # ('a', 'b', 'c', 'd') → abcd
+```
+
+```
+abcd
+abdc
+acbd
+...
+dcba
+```
+
+👉 `"abcd"`를 나열하는 경우는 모두 **24가지**입니다.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **`permutations()`는 글자를 하나씩 나눠 튜플로 돌려준다! `"".join()`으로 다시 붙이고, `", ".join()`으로 쉼표를 끼워 출력한다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -1235,3 +1344,4 @@ for pair in itertools.combinations(data, 2):
 | 9 | `datetime.date(1998, 10, 06)` / `datetime.date("1995-11-20")` / `datetime(...)` | `datetime.date(1998, 10, 6) - datetime.date(1995, 11, 20)` → `.days` (`1051`) |
 | 10 | `operator.itemgetter.data()` / `key=operator.itemgetter` | `sorted(data, key=itemgetter(1))` (변수는 괄호 안, 위치 번호 필수) |
 | 11 | `result.read() = itertools.combinations(data, 2)` / `result.read()` | `result = itertools.combinations(data, 2)` → `print(list(result))` |
+| 12 | `print(list(itertools.permutations(data, 4)))` (튜플 모양) | `", ".join(["".join(x) for x in itertools.permutations(data, 4)])` |
