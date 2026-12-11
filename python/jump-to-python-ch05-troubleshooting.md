@@ -19,6 +19,7 @@
 | 11 | Q15 | [`itertools.combinations`로 2명 뽑는 경우의 수 나열하기](#사례-11-itertoolscombinations로-2명-뽑는-경우의-수-나열하기-q15) | `SyntaxError` + `AttributeError` |
 | 12 | Q16 | [`itertools.permutations` 결과를 문자열로 합치기](#사례-12-itertoolspermutations-결과를-문자열로-합치기-q16) | 에러 없음 (튜플 모양으로 출력) |
 | 13 | Q17 | [`random.sample`과 `itertools.zip_longest`로 할 일 나누기](#사례-13-randomsample과-itertoolszip_longest로-할-일-나누기-q17) | 결과 착각 (2명 누락, `None`, `<zip_longest object>`) + `TypeError` |
+| 14 | Q18 | [`math.gcd`로 가장 큰 정사각형 타일 구하기](#사례-14-mathgcd로-가장-큰-정사각형-타일-구하기-q18) | `NameError` + 결과 착각 (`10.0`, 최소공배수) |
 
 ---
 
@@ -1499,6 +1500,116 @@ for person, work in result:
 
 ---
 
+## 사례 14: `math.gcd`로 가장 큰 정사각형 타일 구하기 (Q18)
+
+> **문제:** 가로의 길이는 200cm이고 세로의 길이는 80cm인 벽이 있다. 이 벽에 되도록 큰 정사각형 모양의 타일을 붙이려고 한다. 이때 붙이려는 타일 한 변의 길이와 붙이는 데 필요한 타일의 개수를 구하시오. (최대공약수를 구하는 함수를 사용해 보자)
+
+### 📖 먼저, 왜 최대공약수일까?
+
+- 정사각형 타일을 **빈틈없이, 자르지 않고** 붙이려면 타일 한 변의 길이로 **가로(200)도 나누어떨어지고, 세로(80)도 나누어떨어져야** 합니다. → 200과 80의 **공약수**
+- 그중 **되도록 큰** 타일 → 공약수 중 가장 큰 수 = **최대공약수(GCD)**
+
+```
+200의 약수: 1, 2, 4, 5, 8, 10, 20, 25, 40, 50, 100, 200
+ 80의 약수: 1, 2, 4, 5, 8, 10, 16, 20, 40, 80
+                                       ──
+                         공통이면서 가장 큰 수 = 40  → 타일 한 변 40cm
+```
+
+**타일 개수 구하기**
+
+```
+가로 200cm ÷ 40cm = 5장
+세로  80cm ÷ 40cm = 2장
+              ┌────┬────┬────┬────┬────┐
+              │ 40 │    │    │    │    │  ← 가로 5장
+              ├────┼────┼────┼────┼────┤
+              │    │    │    │    │    │  ← 세로 2줄
+              └────┴────┴────┴────┴────┘
+필요한 타일 = 5 × 2 = 10장
+```
+
+**`math.gcd(a, b)`** = `math` 모듈에 들어 있는 **최대공약수(Greatest Common Divisor)** 함수입니다. 약수를 직접 나열하지 않아도 바로 구해 줍니다.
+
+### ① 에러 발생 코드 및 메시지
+
+**[실수 1] `math` 모듈을 가져오지 않고 `gcd()`만 씀**
+
+```python
+print(gcd(200, 80))
+```
+
+```
+NameError: name 'gcd' is not defined
+```
+
+**[실수 2] 타일 개수를 `/`로 계산 → 에러는 없지만 `10.0`**
+
+```python
+import math
+size = math.gcd(200, 80)
+print((200 / size) * (80 / size))
+```
+
+- ❌ 예상한 결과: `10` (타일 개수는 정수)
+- ✅ 실제 결과: `10.0`
+
+**[실수 3] 최소공배수 함수를 씀 → 엉뚱한 값**
+
+```python
+import math
+print(math.lcm(200, 80))
+```
+
+- ❌ 예상한 결과: `40`
+- ✅ 실제 결과: `400`
+
+### ② 원인 분석
+
+1. **[실수 1] `gcd`는 `math` 모듈 안에 들어 있는 함수입니다.**
+   - `print()`, `len()` 같은 **내장 함수**와 달리, `gcd`는 `import math`로 도구 상자를 가져온 뒤 **`math.gcd()`**로 꺼내 써야 합니다. (5장 사례 6의 `glob.glob`, 사례 9의 `datetime.date`와 같은 `모듈.기능` 모양)
+   - `from math import gcd`로 가져오면 `gcd(200, 80)`만 써도 됩니다.
+2. **[실수 2] `/`는 결과가 항상 실수(소수점 있는 수)입니다.**
+   - `200 / 40`은 나누어떨어져도 `5.0`처럼 **실수**가 나옵니다. (3장 사례 1의 `/`, `//`, `%` 비교 참고)
+   - 타일 개수처럼 **정수**가 필요하면 몫만 구하는 **`//`**를 씁니다. → `(200 // 40) * (80 // 40)` = `10`
+3. **[실수 3] 최대공약수(GCD)와 최소공배수(LCM)를 헷갈리지 않기**
+
+   | 함수 | 뜻 | `(200, 80)` | 쓰는 상황 |
+   |------|----|-------------|-----------|
+   | `math.gcd()` | **최대공약수**: 두 수를 모두 **나누는** 가장 큰 수 | `40` | 큰 것을 **나눠서** 똑같은 크기로 채우기 (타일, 묶음 나누기) |
+   | `math.lcm()` | **최소공배수**: 두 수로 모두 **나누어지는** 가장 작은 수 | `400` | 작은 것을 **쌓아서** 처음 같아지는 때 (동시에 출발하는 버스) |
+
+   - 💡 타일은 벽(200, 80)보다 **작아야** 하므로 두 수보다 작은 값이 나오는 **gcd**입니다.
+4. **(참고) `math.gcd()`에는 정수만 넣을 수 있습니다.** `math.gcd(200.0, 80)`처럼 실수를 넣으면 `TypeError: 'float' object cannot be interpreted as an integer`가 납니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+import math
+
+width = 200     # 가로 (cm)
+height = 80     # 세로 (cm)
+
+size = math.gcd(width, height)                 # 타일 한 변 = 최대공약수
+count = (width // size) * (height // size)     # 가로 장수 × 세로 장수
+
+print("타일 한 변의 길이:", size)
+print("필요한 타일 개수:", count)
+```
+
+```
+타일 한 변의 길이: 40
+필요한 타일 개수: 10
+```
+
+👉 한 변이 **40cm**인 정사각형 타일 **10장**이 필요합니다.
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **되도록 큰 정사각형 타일 = 최대공약수 `math.gcd(200, 80)` → 40cm! 개수는 `//`로 정수 계산해서 `5 × 2 = 10`장.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -1516,3 +1627,4 @@ for person, work in result:
 | 11 | `result.read() = itertools.combinations(data, 2)` / `result.read()` | `result = itertools.combinations(data, 2)` → `print(list(result))` |
 | 12 | `print(list(itertools.permutations(data, 4)))` (튜플 모양) | `", ".join(["".join(x) for x in itertools.permutations(data, 4)])` |
 | 13 | `zip(people, duty)` (2명 누락) / `fillvalue` 없음 (`None`) / `random.sample(people)` / `print(zip_longest(...))` (상자만 출력) | `list(itertools.zip_longest(random.sample(people, len(people)), duty, fillvalue='휴식'))` 또는 `for`문 |
+| 14 | `gcd(200, 80)` / `(200 / size) * (80 / size)` / `math.lcm()` | `math.gcd(200, 80)` → `40`, `(200 // 40) * (80 // 40)` → `10` |
