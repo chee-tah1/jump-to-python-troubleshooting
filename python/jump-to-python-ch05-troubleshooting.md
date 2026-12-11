@@ -15,6 +15,7 @@
 | 7 | Q11 | [`time.strftime()`으로 날짜와 시간 형식 맞추기](#사례-7-timestrftime으로-날짜와-시간-형식-맞추기-q11) | 결과 착각 (월·분 뒤바뀜) + `TypeError` |
 | 8 | Q12 | [`random`으로 로또 번호 만들기](#사례-8-random으로-로또-번호-만들기-q12) | `SyntaxError` + `TypeError` |
 | 9 | Q13 | [`datetime.date`로 두 날짜 사이의 일수 구하기](#사례-9-datetimedate로-두-날짜-사이의-일수-구하기-q13) | `SyntaxError` + `TypeError` |
+| 10 | Q14 | [`operator.itemgetter`로 기록순 정렬하기](#사례-10-operatoritemgetter로-기록순-정렬하기-q14) | `AttributeError` + `TypeError` |
 
 ---
 
@@ -943,6 +944,147 @@ print(diff.days)
 
 ---
 
+## 사례 10: `operator.itemgetter`로 기록순 정렬하기 (Q14)
+
+> **문제:** 다음은 1학년 3반 학생들의 100m 달리기 기록이다. 기록순(빠른 순)으로 정렬하기
+>
+> ```python
+> data = [('윤서현', 15.25), ('김예지', 13.31), ('박예원', 15.34), ('송순자', 15.57), ('김시우', 15.48),
+>         ('배숙자', 17.9), ('전정웅', 13.39), ('김혜진', 16.63), ('최보람', 17.14), ('한지영', 14.83),
+>         ('이성호', 17.7), ('김옥순', 16.71), ('황민지', 17.65), ('김영철', 16.7), ('주병철', 15.67),
+>         ('박상현', 14.16), ('김영순', 14.81), ('오지아', 15.13), ('윤지은', 16.93), ('문재호', 16.39)]
+> ```
+
+### 📖 먼저, `sorted()`의 `key`와 `operator.itemgetter` 알아보기
+
+**데이터 모양 살펴보기**
+
+- `data`는 **튜플들이 담긴 리스트**이고, 튜플마다 `(이름, 기록)` 두 값이 들어 있습니다.
+
+  ```
+  ('윤서현', 15.25)
+     [0]      [1]
+     이름     기록   ← 이 1번 값을 기준으로 정렬하고 싶음
+  ```
+
+- 그냥 `sorted(data)`를 하면 튜플의 **첫 번째 값(이름)**부터 비교해서 **가나다순**으로 정렬됩니다. (`[('김시우', 15.48), ('김영순', 14.81), ...]`)
+
+**`key` = "무엇을 기준으로 정렬할지" 알려 주는 함수**
+
+- `sorted(정렬할_자료, key=기준_함수)`처럼 쓰면, 파이썬이 항목마다 **기준 함수를 실행해서 나온 값**으로 순서를 비교합니다.
+
+**`operator.itemgetter(1)` = "1번 자리 값을 꺼내 주는 함수"를 만들어 줌**
+
+```python
+get_record = operator.itemgetter(1)     # "1번 값을 꺼내는 함수"를 만든다
+get_record(('윤서현', 15.25))            # → 15.25
+```
+
+```
+sorted(data, key=operator.itemgetter(1))
+                          │
+   ('윤서현', 15.25) ──▶ 15.25 ┐
+   ('김예지', 13.31) ──▶ 13.31 ├─ 이 숫자들로 비교해서 정렬
+   ('박예원', 15.34) ──▶ 15.34 ┘
+   ...
+```
+
+- 💡 `itemgetter(1)`은 `lambda x: x[1]`과 같은 일을 합니다. (4장 사례 1의 `lambda` 참고)
+
+### ① 에러 발생 코드 및 메시지
+
+**[실수 1] `itemgetter`에 점을 찍고 `data`를 붙임**
+
+```python
+import operator
+
+data = [('윤서현', 15.25), ('김예지', 13.31), ...]
+print(operator.itemgetter.data())
+```
+
+```
+AttributeError: type object 'operator.itemgetter' has no attribute 'data'
+```
+
+**[실수 2] `itemgetter`에 몇 번째 값인지 안 알려 줌**
+
+```python
+print(sorted(data, key=operator.itemgetter))
+```
+
+```
+TypeError: '<' not supported between instances of 'operator.itemgetter' and 'operator.itemgetter'
+```
+
+### ② 원인 분석
+
+1. **[실수 1] 점(`.`)은 "앞에 있는 것이 가진 기능"을 꺼낼 때만 씁니다.**
+   - `operator.itemgetter.data()`는 "`itemgetter`가 가진 `data`라는 기능을 실행해라"라는 뜻입니다. (4장 사례 3, 7 참고)
+   - 하지만 `data`는 **내가 만든 변수**이지 `itemgetter` 안에 들어 있는 기능이 아닙니다. 그래서 "`itemgetter`에는 `data`라는 속성이 없어요"라는 `AttributeError`가 납니다.
+   - 💡 내가 만든 변수(`data`)는 함수의 **괄호 안에 넣어서** 전달합니다. 점 뒤에 붙이지 않습니다.
+
+     | 쓰는 법 | 의미 |
+     |---------|------|
+     | `모듈.기능` | 모듈 안에 들어 있는 기능 꺼내기 (`operator.itemgetter`) ✅ |
+     | `함수(내 변수)` | 내 데이터를 함수에 넣어 주기 (`sorted(data, ...)`) ✅ |
+     | `기능.내변수()` | ❌ 내 변수는 기능 안에 없음 |
+
+2. **정렬은 `itemgetter`가 아니라 `sorted()`가 합니다.**
+   - `itemgetter`는 "어떤 값을 기준으로 볼지"만 정하는 **도우미**일 뿐, 혼자서는 정렬하지 않습니다.
+   - 👉 **정렬하는 함수 `sorted()`에 `data`를 넣고, `key=` 자리에 `itemgetter(1)`을 넣어서** 둘을 연결해야 합니다.
+
+3. **[실수 2] `itemgetter` 뒤에는 꺼낼 위치 번호를 꼭 적어야 합니다.**
+   - `itemgetter(1)`처럼 번호를 넣어야 "1번 값을 꺼내는 함수"가 완성됩니다.
+   - `key=operator.itemgetter`처럼 번호 없이 넣으면, 파이썬이 값을 꺼내는 대신 `itemgetter` 자체를 비교하려다 "`itemgetter`끼리는 크기를 비교할 수 없어요"라는 `TypeError`가 납니다.
+   - 👉 기록은 튜플의 **1번** 자리(0번은 이름)이므로 `itemgetter(1)`입니다. (인덱스는 0부터, 2장 사례 2)
+
+4. **(참고) `data.sort(...)`의 결과를 출력하면 `None`이 나옵니다.**
+   - `data.sort(key=operator.itemgetter(1))`는 원본 `data`를 정렬하고 `None`을 돌려줍니다. (2장 사례 3)
+   - 새 정렬 결과를 변수에 담거나 바로 출력하려면 `sorted()`를 씁니다.
+
+### ③ 수정된 코드 (정답)
+
+```python
+from operator import itemgetter
+
+data = [('윤서현', 15.25), ('김예지', 13.31), ('박예원', 15.34), ('송순자', 15.57), ('김시우', 15.48),
+        ('배숙자', 17.9), ('전정웅', 13.39), ('김혜진', 16.63), ('최보람', 17.14), ('한지영', 14.83),
+        ('이성호', 17.7), ('김옥순', 16.71), ('황민지', 17.65), ('김영철', 16.7), ('주병철', 15.67),
+        ('박상현', 14.16), ('김영순', 14.81), ('오지아', 15.13), ('윤지은', 16.93), ('문재호', 16.39)]
+
+result = sorted(data, key=itemgetter(1))   # 1번 값(기록)을 기준으로 정렬
+print(result)
+```
+
+```
+[('김예지', 13.31), ('전정웅', 13.39), ('박상현', 14.16), ('김영순', 14.81), ('한지영', 14.83), ('오지아', 15.13), ('윤서현', 15.25), ('박예원', 15.34), ('김시우', 15.48), ('송순자', 15.57), ('주병철', 15.67), ('문재호', 16.39), ('김혜진', 16.63), ('김영철', 16.7), ('김옥순', 16.71), ('윤지은', 16.93), ('최보람', 17.14), ('황민지', 17.65), ('이성호', 17.7), ('배숙자', 17.9)]
+```
+
+> 📝 `from operator import itemgetter`로 가져오면 `operator.` 없이 `itemgetter(1)`만 써도 됩니다. `import operator`로 가져왔다면 `operator.itemgetter(1)`로 씁니다.
+
+**보기 좋게 등수와 함께 출력하기 (응용)**
+
+```python
+for i, (name, record) in enumerate(result, 1):   # 1부터 번호 매기기
+    print(f"{i}등 {name} {record}")
+```
+
+```
+1등 김예지 13.31
+2등 전정웅 13.39
+3등 박상현 14.16
+...
+20등 배숙자 17.9
+```
+
+> 📝 `lambda`로도 같은 결과를 낼 수 있습니다: `sorted(data, key=lambda x: x[1])`
+
+### ④ 한 줄 핵심 요약
+
+> 💡 **정렬은 `sorted(data, key=itemgetter(1))`! 내 변수 `data`는 점 뒤가 아니라 괄호 안에 넣고, `itemgetter`에는 기준 위치 번호(1)를 꼭 적는다.**
+
+---
+
 ## ✅ 한눈에 보는 요약
 
 | # | 실수 | 올바른 방법 |
@@ -956,3 +1098,4 @@ print(diff.days)
 | 7 | `time.strftime("%Y/%M/%d %H:%m:%S")` (월·분 뒤바뀜) / `time.strftime()` | `time.strftime("%Y/%m/%d %H:%M:%S")` (월 `%m`, 분 `%M`) |
 | 8 | `random.random(range([1:46], 6))` | `random.sample(range(1, 46), 6)` (범위는 쉼표, 뽑을 개수는 `sample`에) |
 | 9 | `datetime.date(1998, 10, 06)` / `datetime.date("1995-11-20")` / `datetime(...)` | `datetime.date(1998, 10, 6) - datetime.date(1995, 11, 20)` → `.days` (`1051`) |
+| 10 | `operator.itemgetter.data()` / `key=operator.itemgetter` | `sorted(data, key=itemgetter(1))` (변수는 괄호 안, 위치 번호 필수) |
