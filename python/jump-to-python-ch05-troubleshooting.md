@@ -18,7 +18,7 @@
 | 10 | Q14 | [`operator.itemgetter`로 기록순 정렬하기](#사례-10-operatoritemgetter로-기록순-정렬하기-q14) | `AttributeError` + `TypeError` |
 | 11 | Q15 | [`itertools.combinations`로 2명 뽑는 경우의 수 나열하기](#사례-11-itertoolscombinations로-2명-뽑는-경우의-수-나열하기-q15) | `SyntaxError` + `AttributeError` |
 | 12 | Q16 | [`itertools.permutations` 결과를 문자열로 합치기](#사례-12-itertoolspermutations-결과를-문자열로-합치기-q16) | 에러 없음 (튜플 모양으로 출력) |
-| 13 | Q17 | [`random.sample`과 `itertools.zip_longest`로 할 일 나누기](#사례-13-randomsample과-itertoolszip_longest로-할-일-나누기-q17) | 결과 착각 (2명 누락, `None`) + `TypeError` |
+| 13 | Q17 | [`random.sample`과 `itertools.zip_longest`로 할 일 나누기](#사례-13-randomsample과-itertoolszip_longest로-할-일-나누기-q17) | 결과 착각 (2명 누락, `None`, `<zip_longest object>`) + `TypeError` |
 
 ---
 
@@ -1410,6 +1410,27 @@ people = random.sample(people)
 TypeError: Random.sample() missing 1 required positional argument: 'k'
 ```
 
+**[실수 4] `zip_longest()` 결과를 그대로 `print()` → 에러는 없지만 목록이 안 나옴**
+
+```python
+import random
+import itertools
+
+people = ['김승현', '김진호', '강춘자', '이예준', '김현주']
+duty = ['청소', '빨래', '설거지']
+
+people = random.sample(people, 5)
+
+print(itertools.zip_longest(people, duty, fillvalue = "휴식"))
+```
+
+```
+<itertools.zip_longest object at 0x7f189327e020>
+```
+
+- ❌ 예상한 결과: `('김현주', '청소')`, `('강춘자', '빨래')` … 처럼 짝지어진 목록
+- ✅ 실제 결과: `<itertools.zip_longest object at 0x...>` (뒤의 숫자는 실행할 때마다 다름)
+
 ### ② 원인 분석
 
 1. **[실수 1] `zip()`은 짧은 쪽에 맞춰서 멈춥니다.**
@@ -1419,7 +1440,21 @@ TypeError: Random.sample() missing 1 required positional argument: 'k'
    - 문제는 나머지 2명에게 `"휴식"`을 주라고 했으므로, **`fillvalue='휴식'`**으로 빈자리를 무엇으로 채울지 알려 줘야 합니다.
 3. **[실수 3] `random.sample()`은 "몇 개 뽑을지"가 꼭 필요합니다.**
    - 에러 메시지의 `k`가 바로 **뽑을 개수** 자리입니다. 섞기만 하려면 전체 인원 수인 `5`(또는 `len(people)`)를 넣습니다.
-4. **(참고) `random.shuffle()`과의 차이**
+4. **[실수 4] `zip_longest()`는 결과 목록이 아니라 "하나씩 꺼내 주는 상자"를 돌려줍니다.**
+   - 섞기(`random.sample`)와 `fillvalue = "휴식"`까지는 **모두 맞게** 썼습니다. 문제는 **마지막 출력 방법**뿐입니다.
+   - `zip_longest()`는 짝을 미리 다 만들어 두지 않고, **꺼낼 때마다 한 쌍씩 만들어 주는 상자**(zip_longest 객체)를 돌려줍니다. 그래서 그대로 `print()`하면 내용 대신 "이런 상자가 메모리 `0x...`에 있어요"라는 정보만 보입니다.
+   - 5장 사례 3의 `<filter object>`, 사례 11의 `<itertools.combinations object>`와 **똑같은 상황**입니다.
+
+     ```
+     print(zip_longest(...))        →  <itertools.zip_longest object at 0x...>   ❌ 상자 겉모습
+     print(list(zip_longest(...)))  →  [('김현주', '청소'), ..., ('김승현', '휴식')]   ✅ 상자를 풀어서
+     for ... in zip_longest(...):   →  한 쌍씩 꺼내서 출력                         ✅
+     ```
+
+   - 👉 **`list()`로 감싸거나 `for`문으로 꺼내야** 짝지어진 결과가 보입니다.
+   - 💡 이렇게 "상자"를 돌려주는 함수들: `filter()`, `map()`, `zip()`, `itertools.combinations()`, `itertools.permutations()`, `itertools.zip_longest()`. 결과가 `<... object at 0x...>`로 나오면 **`list()`로 감싸 보기!**
+   - ⚠️ 상자는 한 번 꺼내면 비어 버려서, `list(result)`를 두 번 하면 두 번째는 `[]`가 나옵니다. (5장 사례 11 참고)
+5. **(참고) `random.shuffle()`과의 차이**
 
    | 함수 | 하는 일 | 돌려주는 값 |
    |------|---------|-------------|
@@ -1427,7 +1462,7 @@ TypeError: Random.sample() missing 1 required positional argument: 'k'
    | `random.shuffle(people)` | **원본**을 직접 섞음 | `None` |
 
    - 그래서 `people = random.shuffle(people)`처럼 쓰면 `people`에 `None`이 들어갑니다. (2장 사례 3의 `.sort()`와 같은 함정)
-5. **(참고) 짝짓는 순서**
+6. **(참고) 짝짓는 순서**
    - `zip_longest(people, duty, ...)`는 `('김진호', '청소')`처럼 **(사람, 할 일)** 순서로, `zip_longest(duty, people, ...)`는 `('청소', '김진호')`처럼 **(할 일, 사람)** 순서로 묶입니다. 어느 쪽이든 짝은 같습니다.
 
 ### ③ 수정된 코드 (정답)
@@ -1460,7 +1495,7 @@ for person, work in result:
 
 ### ④ 한 줄 핵심 요약
 
-> 💡 **섞기는 `random.sample(people, len(people))`, 길이가 다른 두 리스트 짝짓기는 `zip_longest(..., fillvalue='휴식')`! `zip()`은 짧은 쪽에서 멈춘다.**
+> 💡 **섞기는 `random.sample(people, len(people))`, 길이가 다른 두 리스트 짝짓기는 `zip_longest(..., fillvalue='휴식')`! `zip()`은 짧은 쪽에서 멈추고, 결과는 `list()`나 `for`문으로 꺼낸다.**
 
 ---
 
@@ -1480,4 +1515,4 @@ for person, work in result:
 | 10 | `operator.itemgetter.data()` / `key=operator.itemgetter` | `sorted(data, key=itemgetter(1))` (변수는 괄호 안, 위치 번호 필수) |
 | 11 | `result.read() = itertools.combinations(data, 2)` / `result.read()` | `result = itertools.combinations(data, 2)` → `print(list(result))` |
 | 12 | `print(list(itertools.permutations(data, 4)))` (튜플 모양) | `", ".join(["".join(x) for x in itertools.permutations(data, 4)])` |
-| 13 | `zip(people, duty)` (2명 누락) / `fillvalue` 없음 (`None`) / `random.sample(people)` | `itertools.zip_longest(random.sample(people, len(people)), duty, fillvalue='휴식')` |
+| 13 | `zip(people, duty)` (2명 누락) / `fillvalue` 없음 (`None`) / `random.sample(people)` / `print(zip_longest(...))` (상자만 출력) | `list(itertools.zip_longest(random.sample(people, len(people)), duty, fillvalue='휴식'))` 또는 `for`문 |
